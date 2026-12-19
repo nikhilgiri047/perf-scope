@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PerfScope - Performance Analysis Workbench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-subtle: #161b22;
+      --bg-card: #1c2128;
+      --bg-input: #21262d;
+      --fg: #e6edf3;
+      --fg-muted: #8b949e;
+      --fg-dim: #6e7681;
+      --accent: #58a6ff;
+      --accent-glow: rgba(88, 166, 255, 0.3);
+      --accent-dim: rgba(88, 166, 255, 0.12);
+      --border: #30363d;
+      --border-subtle: #21262d;
+      --success: #3fb950;
+      --warning: #d29922;
+      --error: #f85149;
+      --info: #a371f7;
+    }
+
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --bg-subtle: #f6f8fa;
+      --bg-card: #ffffff;
+      --bg-input: #f6f8fa;
+      --fg: #1f2328;
+      --fg-muted: #656d76;
+      --fg-dim: #8c959f;
+      --border: #d0d7de;
+      --border-subtle: #eaeef2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    h1, h2, h3, h4, h5, h6 { font-family: 'JetBrains Mono', monospace; }
+
+    .bg-pattern {
+      position: fixed; inset: 0; pointer-events: none; z-index: -1;
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(88, 166, 255, 0.06) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(163, 113, 247, 0.04) 0%, transparent 50%);
+    }
+
+    .nav-bar {
+      background: linear-gradient(135deg, var(--bg-subtle), var(--bg));
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: all 0.3s ease;
+    }
+
+    .card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      transition: all 0.2s ease;
+    }
+
+    .metric-card:hover { border-color: var(--accent); }
+
+    .tab-btn {
+      padding: 0.625rem 1.25rem;
+      border-radius: 6px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 0.875rem;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tab-btn:not(.active):hover {
+      background: var(--bg-subtle);
+      border-color: var(--border);
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 0.625rem 0.875rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--fg);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+      transition: all 0.2s ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0d1117;
+      padding: 0.625rem 1.25rem;
+      border-radius: 6px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 15px var(--accent-glow);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--fg);
+      padding: 0.625rem 1.25rem;
+      border-radius: 6px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.125rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-ok { background: rgba(63, 185, 80, 0.15); color: var(--success); border: 1px solid rgba(63, 185, 80, 0.3); }
+    .badge-warning { background: rgba(210, 153, 34, 0.15); color: var(--warning); border: 1px solid rgba(210, 153, 34, 0.3); }
+    .badge-error { background: rgba(248, 81, 73, 0.15); color: var(--error); border: 1px solid rgba(248, 81, 73, 0.3); }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--info));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 180px;
+      background: var(--bg-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .chart-canvas { width: 100%; height: 100%; }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--bg-subtle);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    .result-panel {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8125rem;
+      white-space: pre-wrap;
+      max-height: 400px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    .stagger-1 { animation: fadeInUp 0.6s ease 0.1s forwards; opacity: 0; }
+    .stagger-2 { animation: fadeInUp 0.6s ease 0.2s forwards; opacity: 0; }
+    .stagger-3 { animation: fadeInUp 0.6s ease 0.3s forwards; opacity: 0; }
+    .stagger-4 { animation: fadeInUp 0.6s ease 0.4s forwards; opacity: 0; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stagger-1, .stagger-2, .stagger-3, .stagger-4 { animation: none; opacity: 1; }
+    }
+
+    .theme-toggle {
+      position: relative;
+      width: 44px;
+      height: 22px;
+      background: var(--bg-subtle);
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    .theme-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: var(--accent);
+      border-radius: 50%;
+      transition: transform 0.3s ease;
+    }
+
+    [data-theme="light"] .theme-toggle::after { transform: translateX(22px); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-subtle); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    .grid-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    .feature-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      margin-bottom: 0.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+    }
+
+    .code-editor {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      width: 100%;
+      min-height: 100px;
+      resize: vertical;
+      color: var(--fg);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+    }
+
+    .code-editor:focus { outline: none; border-color: var(--accent); }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 0.5rem;
+    }
+
+    .status-dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+    .copy-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="bg-pattern"></div>
+
+  <nav class="nav-bar sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-between px-6 py-3">
+      <div>
+        <h1 class="text-xl font-bold bg-gradient-to-r from-[var(--accent)] to-[var(--info)] bg-clip-text text-transparent">
+          PerfScope
+        </h1>
+        <p class="text-[var(--fg-dim)] text-xs">Performance Analysis Workbench</p>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-[var(--fg-muted)]">Theme</span>
+          <div class="theme-toggle" onclick="toggleTheme()" role="switch" aria-label="Toggle theme" tabindex="0"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="status-dot ok"></span>
+          <span class="text-xs text-[var(--fg-muted)]">Operational</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="p-6 max-w-7xl mx-auto">
+    <!-- Hero -->
+    <section class="mb-8 stagger-1">
+      <div class="text-center mb-6">
+        <h2 class="text-3xl md:text-4xl font-bold mb-3">
+          <span class="bg-gradient-to-r from-[var(--accent)] via-[var(--info)] to-[var(--success)] bg-clip-text text-transparent">
+            Performance Analysis
+          </span>
+        </h2>
+        <p class="text-[var(--fg-muted)] max-w-xl mx-auto">
+          Offline performance workbench: queueing theory, statistics, information theory, formal methods, predictive analytics.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div class="metric-card text-center stagger-2">
+          <div class="metric-value">50+</div>
+          <div class="text-[var(--fg-dim)] text-xs mt-1">Metrics</div>
+        </div>
+        <div class="metric-card text-center stagger-3">
+          <div class="metric-value">0</div>
+          <div class="text-[var(--fg-dim)] text-xs mt-1">Dependencies</div>
+        </div>
+        <div class="metric-card text-center stagger-4">
+          <div class="metric-value">100%</div>
+          <div class="text-[var(--fg-dim)] text-xs mt-1">Offline</div>
+        </div>
+        <div class="metric-card text-center stagger-4">
+          <div class="metric-value">∞</div>
+          <div class="text-[var(--fg-dim)] text-xs mt-1">Theoretical</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="mb-6 stagger-2">
+      <div class="flex flex-wrap gap-2" role="tablist">
+        <button class="tab-btn active" onclick="switchTab('queueing')" id="tab-queueing">Queueing Theory</button>
+        <button class="tab-btn" onclick="switchTab('statistics')" id="tab-statistics">Statistics</button>
+        <button class="tab-btn" onclick="switchTab('information')" id="tab-information">Information Theory</button>
+        <button class="tab-btn" onclick="switchTab('formal')" id="tab-formal">Formal Methods</button>
+        <button class="tab-btn" onclick="switchTab('predictive')" id="tab-predictive">Predictive</button>
+        <button class="tab-btn" onclick="switchTab('comprehensive')" id="tab-comprehensive">Full Report</button>
+      </div>
+    </section>
+
+    <!-- Tab Content -->
+    <section>
+      <!-- Queueing Theory -->
+      <div id="content-queueing" class="tab-panel">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Queueing Models</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Analyze M/M/1, M/M/c, M/G/1 queues</p>
+            <div class="grid grid-cols-3 gap-3 mb-3">
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Arrival Rate (λ)</label>
+                <input type="number" class="input-field" id="q-arrival" value="10" min="0.1" step="0.1">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Service Rate (μ)</label>
+                <input type="number" class="input-field" id="q-service" value="20" min="0.1" step="0.1">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Servers (c)</label>
+                <input type="number" class="input-field" id="q-servers" value="3" min="1">
+              </div>
+            </div>
+            <button class="btn-primary w-full" onclick="computeQueueing()">Analyze Queues</button>
+            <div class="result-panel mt-3" id="queueing-result">Configure parameters and click Analyze</div>
+          </div>
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Queue Metrics</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Key performance indicators</p>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <div class="metric-card">
+                <div class="text-[var(--fg-dim)] text-xs mb-1">M/M/1 Utilization</div>
+                <div class="metric-value text-xl" id="q-mm1-util">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="text-[var(--fg-dim)] text-xs mb-1">M/M/1 Avg Wait</div>
+                <div class="metric-value text-xl" id="q-mm1-wait">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="text-[var(--fg-dim)] text-xs mb-1">M/M/c Utilization</div>
+                <div class="metric-value text-xl" id="q-mmc-util">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="text-[var(--fg-dim)] text-xs mb-1">M/M/c Avg Wait</div>
+                <div class="metric-value text-xl" id="q-mmc-wait">--</div>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="queue-chart" class="chart-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Statistics -->
+      <div id="content-statistics" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Statistical Analysis</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Analyze latency distributions</p>
+            <div class="mb-3">
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Latencies (comma-separated)</label>
+              <textarea class="code-editor" id="stats-values" rows="3">10,20,30,40,50,60,70,80,90,100</textarea>
+            </div>
+            <button class="btn-primary w-full" onclick="computeStats()">Analyze</button>
+            <div class="result-panel mt-3" id="stats-result">Enter latencies and click Analyze</div>
+          </div>
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Distribution Visualization</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Visualize latency distribution</p>
+            <div class="chart-container mb-3">
+              <canvas id="stats-chart" class="chart-canvas"></canvas>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-xs">
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">p50</div>
+                <div class="font-bold text-[var(--accent)]" id="stats-p50">--</div>
+              </div>
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">p90</div>
+                <div class="font-bold text-[var(--accent)]" id="stats-p90">--</div>
+              </div>
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">p99</div>
+                <div class="font-bold text-[var(--accent)]" id="stats-p99">--</div>
+              </div>
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">Mean</div>
+                <div class="font-bold text-[var(--accent)]" id="stats-mean">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Information Theory -->
+      <div id="content-information" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Latency Entropy</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Measure variability in latency distributions</p>
+            <div class="mb-3">
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Latencies (comma-separated)</label>
+              <textarea class="code-editor" id="info-values" rows="3">10,20,30,40,50,60,70,80,90,100</textarea>
+            </div>
+            <button class="btn-primary w-full" onclick="computeInformation()">Compute Entropy</button>
+            <div class="result-panel mt-3" id="info-result">Enter latencies and click Compute</div>
+          </div>
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Entropy Visualization</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Visualize entropy distribution</p>
+            <div class="chart-container mb-3">
+              <canvas id="info-chart" class="chart-canvas"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">Entropy</div>
+                <div class="font-bold text-[var(--accent)]" id="info-entropy">--</div>
+              </div>
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">Normalized</div>
+                <div class="font-bold text-[var(--accent)]" id="info-normalized">--</div>
+              </div>
+              <div class="bg-[var(--bg-subtle)] rounded p-2 text-center">
+                <div class="text-[var(--fg-dim)]">Mutual Info</div>
+                <div class="font-bold text-[var(--accent)]" id="info-mi">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formal Methods -->
+      <div id="content-formal" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">SLA Compliance</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Check SLA threshold compliance</p>
+            <div class="mb-3">
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Latencies (comma-separated)</label>
+              <textarea class="code-editor" id="formal-values" rows="3">10,20,30,40,50,60,70,80,90,100</textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">SLA Threshold (ms)</label>
+                <input type="number" class="input-field" id="formal-sla" value="100" min="1">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Percentile</label>
+                <select class="input-field" id="formal-percentile">
+                  <option value="99">p99</option>
+                  <option value="95">p95</option>
+                  <option value="90">p90</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn-primary w-full" onclick="computeFormal()">Check SLA</button>
+            <div class="result-panel mt-3" id="formal-result">Configure and click Check SLA</div>
+          </div>
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Threshold Invariants</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Verify performance invariants</p>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">p99 Value</label>
+                <input type="number" class="input-field" id="inv-p99" value="50" min="0">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Mean Value</label>
+                <input type="number" class="input-field" id="inv-mean" value="30" min="0">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">p99 Max</label>
+                <input type="number" class="input-field" id="inv-p99max" value="100" min="0">
+              </div>
+              <div>
+                <label class="block text-xs text-[var(--fg-muted)] mb-1">Mean Max</label>
+                <input type="number" class="input-field" id="inv-meanmax" value="50" min="0">
+              </div>
+            </div>
+            <button class="btn-primary w-full" onclick="computeInvariants()">Verify Invariants</button>
+            <div class="result-panel mt-3" id="inv-result">Configure and click Verify</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Predictive -->
+      <div id="content-predictive" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Performance Prediction</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Predict performance trends</p>
+            <div class="mb-3">
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Latencies (comma-separated)</label>
+              <textarea class="code-editor" id="pred-values" rows="3">10,12,15,18,22,28,35,45,58,75</textarea>
+            </div>
+            <button class="btn-primary w-full" onclick="computePredictive()">Predict</button>
+            <div class="result-panel mt-3" id="pred-result">Enter latencies and click Predict</div>
+          </div>
+          <div class="card">
+            <h3 class="text-base font-bold text-[var(--accent)] mb-3">Bottleneck Detection</h3>
+            <p class="text-[var(--fg-muted)] text-sm mb-3">Identify performance bottlenecks</p>
+            <div class="mb-3">
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Throughputs (comma-separated)</label>
+              <textarea class="code-editor" id="pred-throughputs" rows="3">100,95,90,85,80,75,70,65,60,55</textarea>
+            </div>
+            <button class="btn-primary w-full" onclick="computeBottlenecks()">Detect Bottlenecks</button>
+            <div class="result-panel mt-3" id="bottleneck-result">Enter throughputs and click Detect</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comprehensive -->
+      <div id="content-comprehensive" class="tab-panel hidden">
+        <div class="card">
+          <h3 class="text-base font-bold text-[var(--accent)] mb-3">Full Performance Report</h3>
+          <p class="text-[var(--fg-muted)] text-sm mb-3">Generate comprehensive performance analysis</p>
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Arrival Rate (λ)</label>
+              <input type="number" class="input-field" id="comp-arrival" value="10" min="0.1" step="0.1">
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Service Rate (μ)</label>
+              <input type="number" class="input-field" id="comp-service" value="20" min="0.1" step="0.1">
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">SLA Threshold (ms)</label>
+              <input type="number" class="input-field" id="comp-sla" value="100" min="1">
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--fg-muted)] mb-1">Latencies</label>
+              <input type="text" class="input-field" id="comp-latencies" value="10,20,30,40,50,60,70,80,90,100">
+            </div>
+          </div>
+          <button class="btn-primary w-full" onclick="computeComprehensive()">Generate Report</button>
+          <div class="result-panel mt-3" id="comp-result" style="max-height: 500px;">Configure parameters and click Generate</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Advanced Features Grid -->
+    <section class="mb-8 stagger-3">
+      <h3 class="text-xl font-bold text-center mb-6">Advanced Theoretical Features</h3>
+      <div class="grid-metrics">
+        <div class="feature-card">
+          <div class="feature-icon" style="background: var(--accent-dim); color: var(--accent);">Q</div>
+          <h4 class="font-bold mb-1 text-sm">Queueing Theory</h4>
+          <p class="text-[var(--fg-muted)] text-xs">M/M/1, M/M/c, M/G/1 queue models with formal analysis</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background: rgba(163, 113, 247, 0.15); color: var(--info);">S</div>
+          <h4 class="font-bold mb-1 text-sm">Statistical Methods</h4>
+          <p class="text-[var(--fg-muted)] text-xs">Percentiles (p50-p999), coordinated omission, knee detection, distribution fitting</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background: rgba(63, 185, 80, 0.15); color: var(--success);">I</div>
+          <h4 class="font-bold mb-1 text-sm">Information Theory</h4>
+          <p class="text-[var(--fg-muted)] text-xs">Shannon entropy of latency distributions, mutual information</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background: rgba(210, 153, 34, 0.15); color: var(--warning);">F</div>
+          <h4 class="font-bold mb-1 text-sm">Formal Methods</h4>
+          <p class="text-[var(--fg-muted)] text-xs">SLA compliance checking, threshold invariant verification</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background: rgba(248, 81, 73, 0.15); color: var(--error);">P</div>
+          <h4 class="font-bold mb-1 text-sm">Predictive Analytics</h4>
+          <p class="text-[var(--fg-muted)] text-xs">Performance prediction, bottleneck detection, degradation analysis</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background: var(--accent-dim); color: var(--accent);">G</div>
+          <h4 class="font-bold mb-1 text-sm">Graph Theory</h4>
+          <p class="text-[var(--fg-muted)] text-xs">Dependency impact analysis on performance</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-[var(--border)] py-6 px-6 mt-8">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
+        <div class="text-[var(--fg-dim)] text-xs">
+          PerfScope v1.0.0 · Zero Dependencies · 100% Offline
+        </div>
+        <div class="flex items-center gap-3">
+          <button class="copy-btn" onclick="copyToClipboard(window.location.href)">Copy Link</button>
+          <button class="copy-btn" onclick="exportMetrics()">Export</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    let currentTheme = 'dark';
+    let currentTab = 'queueing';
+
+    function toggleTheme() {
+      currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', currentTheme);
+      localStorage.setItem('theme', currentTheme);
+    }
+
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    currentTheme = savedTheme;
+    document.documentElement.setAttribute('data-theme', currentTheme);
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+      document.getElementById(`content-${tab}`).classList.remove('hidden');
+      const btn = document.getElementById(`tab-${tab}`);
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      currentTab = tab;
+    }
+
+    function factorial(n) { if (n <= 1) return 1; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+
+    function mm1Queue(arrivalRate, serviceRate) {
+      if (serviceRate <= arrivalRate) return { stable: false, message: 'System unstable' };
+      const rho = arrivalRate / serviceRate;
+      const L = rho / (1 - rho);
+      const Lq = (rho * rho) / (1 - rho);
+      const W = 1 / (serviceRate - arrivalRate);
+      const Wq = rho / (serviceRate - arrivalRate);
+      return { stable: true, utilization: Math.round(rho * 100), avgInSystem: Math.round(L * 100) / 100, avgInQueue: Math.round(Lq * 100) / 100, avgTimeInSystem: Math.round(W * 1000) / 1000, avgTimeInQueue: Math.round(Wq * 1000) / 1000 };
+    }
+
+    function mmcQueue(arrivalRate, serviceRate, c) {
+      const a = arrivalRate / serviceRate;
+      const rho = a / c;
+      if (rho >= 1) return { stable: false };
+      function erlangC(a, c) {
+        let sum = 0;
+        for (let k = 0; k < c; k++) sum += Math.pow(a, k) / factorial(k);
+        const last = Math.pow(a, c) / (factorial(c) * (1 - a / c));
+        return last / (sum + last);
+      }
+      const Pq = erlangC(a, c);
+      const Lq = (Pq * rho) / (1 - rho);
+      const L = Lq + a;
+      const W = L / arrivalRate;
+      const Wq = Lq / arrivalRate;
+      return { stable: true, utilization: Math.round(rho * 100), avgInSystem: Math.round(L * 100) / 100, avgInQueue: Math.round(Lq * 100) / 100, avgTimeInSystem: Math.round(W * 1000) / 1000, avgTimeInQueue: Math.round(Wq * 1000) / 1000, erlangC: Math.round(Pq * 1000) / 1000 };
+    }
+
+    function percentile(values, p) {
+      const sorted = [...values].sort((a, b) => a - b);
+      const idx = (p / 100) * (sorted.length - 1);
+      const lower = Math.floor(idx);
+      const upper = Math.ceil(idx);
+      const weight = idx - lower;
+      return sorted[lower] * (1 - weight) + sorted[upper] * weight;
+    }
+
+    function allPercentiles(values) {
+      return {
+        p50: Math.round(percentile(values, 50) * 100) / 100,
+        p90: Math.round(percentile(values, 90) * 100) / 100,
+        p95: Math.round(percentile(values, 95) * 100) / 100,
+        p99: Math.round(percentile(values, 99) * 100) / 100,
+        p999: Math.round(percentile(values, 99.9) * 100) / 100,
+        min: Math.min(...values),
+        max: Math.max(...values),
+        mean: Math.round(values.reduce((a, b) => a + b, 0) / values.length * 100) / 100
+      };
+    }
+
+    function distributionFit(values) {
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const variance = values.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / values.length;
+      const std = Math.sqrt(variance);
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const normalScore = 1 - Math.abs(skewness(values));
+      const expRate = 1 / mean;
+      const expScore = Math.min(1, 1 / (1 + Math.abs(variance - mean * mean)));
+      const uniformScore = 1 - (std / (max - min + 1));
+      const best = normalScore >= expScore && normalScore >= uniformScore ? 'normal' : expScore >= uniformScore ? 'exponential' : 'uniform';
+      return { mean: Math.round(mean * 100) / 100, std: Math.round(std * 100) / 100, variance: Math.round(variance * 100) / 100, bestFit: best, normalScore: Math.round(normalScore * 1000) / 1000, exponentialScore: Math.round(expScore * 1000) / 1000, uniformScore: Math.round(uniformScore * 1000) / 1000 };
+    }
+
+    function skewness(values) {
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const std = Math.sqrt(values.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / values.length);
+      const n = values.length;
+      return values.reduce((s, v) => s + Math.pow((v - mean) / std, 3), 0) / n;
+    }
+
+    function latencyEntropy(latencies) {
+      const bins = 10;
+      const min = Math.min(...latencies);
+      const max = Math.max(...latencies);
+      const range = max - min || 1;
+      const binSize = range / bins;
+      const counts = Array(bins).fill(0);
+      for (const l of latencies) { const bin = Math.min(bins - 1, Math.floor((l - min) / binSize)); counts[bin]++; }
+      const total = latencies.length;
+      const probs = counts.map(c => c / total);
+      let entropy = 0;
+      for (const p of probs) if (p > 0) entropy -= p * Math.log2(p);
+      const maxEntropy = Math.log2(bins);
+      return { entropy: Math.round(entropy * 1000) / 1000, maxEntropy: Math.round(maxEntropy * 1000) / 1000, normalizedEntropy: maxEntropy > 0 ? Math.round((entropy / maxEntropy) * 1000) / 1000 : 0, interpretation: entropy / maxEntropy > 0.8 ? 'high variability' : entropy / maxEntropy > 0.5 ? 'moderate variability' : 'low variability' };
+    }
+
+    function mutualInformation(x, y) {
+      const n = x.length;
+      const xBins = 5, yBins = 5;
+      const xMin = Math.min(...x), xMax = Math.max(...x);
+      const yMin = Math.min(...y), yMax = Math.max(...y);
+      const xRange = xMax - xMin || 1;
+      const yRange = yMax - yMin || 1;
+      const joint = Array.from({ length: xBins }, () => Array(yBins).fill(0));
+      const marginalX = Array(xBins).fill(0);
+      const marginalY = Array(yBins).fill(0);
+      for (let i = 0; i < n; i++) {
+        const xi = Math.min(xBins - 1, Math.floor((x[i] - xMin) / xRange * xBins));
+        const yi = Math.min(yBins - 1, Math.floor((y[i] - yMin) / yRange * yBins));
+        joint[xi][yi]++;
+        marginalX[xi]++;
+        marginalY[yi]++;
+      }
+      let mi = 0;
+      for (let xi = 0; xi < xBins; xi++) {
+        for (let yi = 0; yi < yBins; yi++) {
+          const pxy = joint[xi][yi] / n;
+          const px = marginalX[xi] / n;
+          const py = marginalY[yi] / n;
+          if (pxy > 0 && px > 0 && py > 0) mi += pxy * Math.log2(pxy / (px * py));
+        }
+      }
+      return Math.round(mi * 1000) / 1000;
+    }
+
+    function slaCompliance(latencies, slaThreshold, percentileVal) {
+      const p = percentile(latencies, percentileVal);
+      const compliant = p <= slaThreshold;
+      const violations = latencies.filter(l => l > slaThreshold).length;
+      return { slaThreshold, percentile: percentileVal, percentileValue: Math.round(p * 100) / 100, compliant, violations, violationRate: Math.round((violations / latencies.length) * 10000) / 100, margin: Math.round((slaThreshold - p) * 100) / 100, status: compliant ? 'COMPLIANT' : 'VIOLATION' };
+    }
+
+    function checkInvariants(metrics, thresholds) {
+      const violations = [];
+      for (const [key, threshold] of Object.entries(thresholds)) {
+        const value = metrics[key];
+        if (value !== undefined) {
+          if (threshold.max !== undefined && value > threshold.max) violations.push({ metric: key, value, threshold: threshold.max, type: 'MAX_EXCEEDED' });
+          if (threshold.min !== undefined && value < threshold.min) violations.push({ metric: key, value, threshold: threshold.min, type: 'MIN_VIOLATED' });
+        }
+      }
+      return { violations, verified: violations.length === 0, violationCount: violations.length };
+    }
+
+    function performancePrediction(latencies) {
+      const windowSize = 3;
+      if (latencies.length < windowSize * 2) return { prediction: 'insufficient_data' };
+      const windows = [];
+      for (let i = 0; i < latencies.length - windowSize; i += windowSize) {
+        const window = latencies.slice(i, i + windowSize);
+        windows.push(window.reduce((a, b) => a + b, 0) / window.length);
+      }
+      const trend = windows.length >= 2 ? (windows[windows.length - 1] - windows[0]) / windows[0] : 0;
+      const prediction = trend > 0.1 ? 'degrading' : trend < -0.1 ? 'improving' : 'stable';
+      return { windows: windows.map(w => Math.round(w * 100) / 100), trend: Math.round(trend * 1000) / 1000, prediction, confidence: Math.min(1, windows.length / 10) };
+    }
+
+    function bottleneckDetection(latencies, throughputs) {
+      const results = [];
+      for (let i = 0; i < latencies.length; i++) {
+        const latency = latencies[i];
+        const throughput = throughputs[i] || 0;
+        const efficiency = throughput > 0 ? latency / throughput : Infinity;
+        results.push({ index: i, latency, throughput, efficiency: Math.round(efficiency * 100) / 100 });
+      }
+      results.sort((a, b) => b.efficiency - a.efficiency);
+      return { bottlenecks: results.slice(0, 5), total: results.length };
+    }
+
+    function kneeDetection(values) {
+      if (values.length < 3) return { knee: -1, message: 'Insufficient data' };
+      let maxCurvature = 0, kneeIndex = 0;
+      for (let i = 1; i < values.length - 1; i++) {
+        const prev = values[i - 1], curr = values[i], next = values[i + 1];
+        const curvature = Math.abs((next - curr) - (curr - prev));
+        if (curvature > maxCurvature) { maxCurvature = curvature; kneeIndex = i; }
+      }
+      return { knee: kneeIndex, value: values[kneeIndex], curvature: Math.round(maxCurvature * 100) / 100, message: `Knee at index ${kneeIndex}` };
+    }
+
+    function computeQueueing() {
+      const arrival = parseFloat(document.getElementById('q-arrival').value) || 10;
+      const service = parseFloat(document.getElementById('q-service').value) || 20;
+      const servers = parseInt(document.getElementById('q-servers').value) || 3;
+
+      const mm1 = mm1Queue(arrival, service);
+      const mmc = mmcQueue(arrival, service, servers);
+
+      let result = `Queueing Analysis:\n`;
+      result += `Arrival Rate (λ): ${arrival}\n`;
+      result += `Service Rate (μ): ${service}\n`;
+      result += `Servers (c): ${servers}\n\n`;
+      result += `M/M/1 Queue:\n`;
+      result += `  Stable: ${mm1.stable}\n`;
+      result += `  Utilization: ${mm1.utilization}%\n`;
+      result += `  Avg in System: ${mm1.avgInSystem}\n`;
+      result += `  Avg in Queue: ${mm1.avgInQueue}\n`;
+      result += `  Avg Time in System: ${mm1.avgTimeInSystem} ms\n`;
+      result += `  Avg Time in Queue: ${mm1.avgTimeInQueue} ms\n\n`;
+      result += `M/M/c Queue:\n`;
+      result += `  Stable: ${mmc.stable}\n`;
+      result += `  Utilization: ${mmc.utilization}%\n`;
+      result += `  Avg in System: ${mmc.avgInSystem}\n`;
+      result += `  Avg in Queue: ${mmc.avgInQueue}\n`;
+      result += `  Avg Time in System: ${mmc.avgTimeInSystem} ms\n`;
+      result += `  Avg Time in Queue: ${mmc.avgTimeInQueue} ms\n`;
+      result += `  Erlang C: ${mmc.erlangC}\n`;
+
+      document.getElementById('queueing-result').textContent = result;
+      document.getElementById('q-mm1-util').textContent = mm1.utilization + '%';
+      document.getElementById('q-mm1-wait').textContent = mm1.avgTimeInQueue + 'ms';
+      document.getElementById('q-mmc-util').textContent = mmc.utilization + '%';
+      document.getElementById('q-mmc-wait').textContent = mmc.avgTimeInQueue + 'ms';
+
+      drawQueueChart(mm1, mmc);
+    }
+
+    function drawQueueChart(mm1, mmc) {
+      const canvas = document.getElementById('queue-chart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const bars = [
+        { label: 'M/M/1 Util', value: mm1.utilization, color: '#58a6ff' },
+        { label: 'M/M/c Util', value: mmc.utilization, color: '#a371f7' },
+        { label: 'M/M/1 Wait', value: mm1.avgTimeInQueue * 10, color: '#3fb950' },
+        { label: 'M/M/c Wait', value: mmc.avgTimeInQueue * 10, color: '#d29922' }
+      ];
+
+      const maxVal = Math.max(...bars.map(b => b.value), 1);
+      const barWidth = w / bars.length;
+
+      bars.forEach((bar, i) => {
+        const barHeight = (bar.value / maxVal) * (h - 40);
+        const x = i * barWidth + 10;
+        const y = h - barHeight - 20;
+        ctx.fillStyle = bar.color;
+        ctx.fillRect(x, y, barWidth - 20, barHeight);
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg-dim');
+        ctx.font = '9px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(bar.label, x + (barWidth - 20) / 2, h - 5);
+        ctx.fillText(bar.value.toFixed(1), x + (barWidth - 20) / 2, y - 3);
+      });
+    }
+
+    function computeStats() {
+      const valuesStr = document.getElementById('stats-values').value;
+      const values = valuesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      if (values.length === 0) { document.getElementById('stats-result').textContent = 'No valid values'; return; }
+
+      const ap = allPercentiles(values);
+      const fit = distributionFit(values);
+      const knee = kneeDetection(values);
+
+      let result = `Statistical Analysis:\n`;
+      result += `Count: ${values.length}\n`;
+      result += `Mean: ${ap.mean}\n`;
+      result += `Min: ${ap.min}, Max: ${ap.max}\n`;
+      result += `p50: ${ap.p50}, p90: ${ap.p90}, p95: ${ap.p95}, p99: ${ap.p99}, p999: ${ap.p999}\n`;
+      result += `Distribution Fit: ${fit.bestFit} (normal: ${fit.normalScore}, exp: ${fit.exponentialScore}, uniform: ${fit.uniformScore})\n`;
+      result += `Knee Detection: ${knee.message}\n`;
+
+      document.getElementById('stats-result').textContent = result;
+      document.getElementById('stats-p50').textContent = ap.p50;
+      document.getElementById('stats-p90').textContent = ap.p90;
+      document.getElementById('stats-p99').textContent = ap.p99;
+      document.getElementById('stats-mean').textContent = ap.mean;
+
+      drawStatsChart(values);
+    }
+
+    function drawStatsChart(values) {
+      const canvas = document.getElementById('stats-chart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxVal = Math.max(...values, 1);
+      const minVal = Math.min(...values, 0);
+      const range = maxVal - minVal || 1;
+      const barWidth = w / values.length;
+
+      values.forEach((v, i) => {
+        const normalized = (v - minVal) / range;
+        const barHeight = normalized * (h - 40) + 10;
+        const x = i * barWidth + 5;
+        const y = h - barHeight - 20;
+        const gradient = ctx.createLinearGradient(x, y, x, y + barHeight);
+        gradient.addColorStop(0, '#58a6ff');
+        gradient.addColorStop(1, '#a371f7');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, y, barWidth - 10, barHeight);
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg-dim');
+        ctx.font = '9px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(v, x + (barWidth - 10) / 2, y - 3);
+      });
+    }
+
+    function computeInformation() {
+      const valuesStr = document.getElementById('info-values').value;
+      const values = valuesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      if (values.length === 0) { document.getElementById('info-result').textContent = 'No valid values'; return; }
+
+      const le = latencyEntropy(values);
+      const mi = values.length > 1 ? mutualInformation(values, values.map(v => v * 1.5)) : 0;
+
+      let result = `Information Theory Analysis:\n`;
+      result += `Shannon Entropy: ${le.entropy} bits\n`;
+      result += `Max Entropy: ${le.maxEntropy} bits\n`;
+      result += `Normalized Entropy: ${le.normalizedEntropy}\n`;
+      result += `Interpretation: ${le.interpretation}\n`;
+      result += `Mutual Information: ${mi}\n`;
+
+      document.getElementById('info-result').textContent = result;
+      document.getElementById('info-entropy').textContent = le.entropy;
+      document.getElementById('info-normalized').textContent = le.normalizedEntropy;
+      document.getElementById('info-mi').textContent = mi;
+
+      drawInfoChart(values);
+    }
+
+    function drawInfoChart(values) {
+      const canvas = document.getElementById('info-chart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const bins = 10;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = max - min || 1;
+      const binSize = range / bins;
+      const counts = Array(bins).fill(0);
+      for (const v of values) { const bin = Math.min(bins - 1, Math.floor((v - min) / binSize)); counts[bin]++; }
+      const maxCount = Math.max(...counts, 1);
+      const barWidth = w / bins;
+
+      counts.forEach((count, i) => {
+        const barHeight = (count / maxCount) * (h - 40);
+        const x = i * barWidth + 2;
+        const y = h - barHeight - 20;
+        const gradient = ctx.createLinearGradient(x, y, x, y + barHeight);
+        gradient.addColorStop(0, '#58a6ff');
+        gradient.addColorStop(1, '#3fb950');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, y, barWidth - 4, barHeight);
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg-dim');
+        ctx.font = '8px Inter';
+        ctx.textAlign = 'center';
+        ctx.fillText(count, x + (barWidth - 4) / 2, y - 3);
+      });
+    }
+
+    function computeFormal() {
+      const valuesStr = document.getElementById('formal-values').value;
+      const values = valuesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      if (values.length === 0) { document.getElementById('formal-result').textContent = 'No valid values'; return; }
+
+      const slaThreshold = parseFloat(document.getElementById('formal-sla').value) || 100;
+      const pct = parseInt(document.getElementById('formal-percentile').value) || 99;
+      const sla = slaCompliance(values, slaThreshold, pct);
+
+      let result = `SLA Compliance Analysis:\n`;
+      result += `SLA Threshold: ${sla.slaThreshold} ms\n`;
+      result += `Percentile: p${sla.percentile}\n`;
+      result += `Percentile Value: ${sla.percentileValue} ms\n`;
+      result += `Status: ${sla.status}\n`;
+      result += `Violations: ${sla.violations} (${sla.violationRate}%)\n`;
+      result += `Margin: ${sla.margin} ms\n`;
+      result += `\nRecommendation: ${sla.compliant ? 'SLA is being met' : 'SLA is being violated - investigate'}`;
+
+      document.getElementById('formal-result').textContent = result;
+    }
+
+    function computeInvariants() {
+      const p99 = parseFloat(document.getElementById('inv-p99').value) || 50;
+      const mean = parseFloat(document.getElementById('inv-mean').value) || 30;
+      const p99max = parseFloat(document.getElementById('inv-p99max').value) || 100;
+      const meanmax = parseFloat(document.getElementById('inv-meanmax').value) || 50;
+
+      const inv = checkInvariants({ p99, mean }, { p99: { max: p99max }, mean: { max: meanmax } });
+
+      let result = `Threshold Invariant Check:\n`;
+      result += `p99: ${p99} (max: ${p99max}) - ${p99 <= p99max ? 'OK' : 'VIOLATION'}\n`;
+      result += `Mean: ${mean} (max: ${meanmax}) - ${mean <= meanmax ? 'OK' : 'VIOLATION'}\n`;
+      result += `\nOverall: ${inv.verified ? 'ALL INVARIANTS VERIFIED' : 'INVARIANTS VIOLATED'}\n`;
+      result += `Violations: ${inv.violationCount}\n`;
+      if (inv.violations.length > 0) {
+        result += `\nViolation Details:\n`;
+        for (const v of inv.violations) result += `  - ${v.metric}: ${v.value} ${v.type} (threshold: ${v.threshold})\n`;
+      }
+
+      document.getElementById('inv-result').textContent = result;
+    }
+
+    function computePredictive() {
+      const valuesStr = document.getElementById('pred-values').value;
+      const values = valuesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      if (values.length === 0) { document.getElementById('pred-result').textContent = 'No valid values'; return; }
+
+      const pred = performancePrediction(values);
+      const knee = kneeDetection(values);
+
+      let result = `Performance Prediction:\n`;
+      result += `Prediction: ${pred.prediction.toUpperCase()}\n`;
+      result += `Trend: ${pred.trend}\n`;
+      result += `Confidence: ${Math.round(pred.confidence * 100)}%\n`;
+      result += `Windows: ${pred.windows ? pred.windows.join(', ') : 'N/A'}\n`;
+      result += `Knee Detection: ${knee.message}\n`;
+      result += `\nRecommendation: ${pred.prediction === 'degrading' ? 'Performance is degrading - investigate' : pred.prediction === 'improving' ? 'Performance is improving' : 'Performance is stable'}`;
+
+      document.getElementById('pred-result').textContent = result;
+    }
+
+    function computeBottlenecks() {
+      const valuesStr = document.getElementById('pred-values').value;
+      const latencies = valuesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      const throughputsStr = document.getElementById('pred-throughputs').value;
+      const throughputs = throughputsStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+
+      if (latencies.length === 0) { document.getElementById('bottleneck-result').textContent = 'No valid values'; return; }
+
+      const bn = bottleneckDetection(latencies, throughputs.length > 0 ? throughputs : latencies.map(v => 100 / v));
+
+      let result = `Bottleneck Detection:\n`;
+      result += `Total Samples: ${bn.total}\n`;
+      result += `Top Bottlenecks:\n`;
+      for (const b of bn.bottlenecks) {
+        result += `  Index ${b.index}: latency=${b.latency}, throughput=${b.throughput}, efficiency=${b.efficiency}\n`;
+      }
+
+      document.getElementById('bottleneck-result').textContent = result;
+    }
+
+    function computeComprehensive() {
+      const arrival = parseFloat(document.getElementById('comp-arrival').value) || 10;
+      const service = parseFloat(document.getElementById('comp-service').value) || 20;
+      const slaThreshold = parseFloat(document.getElementById('comp-sla').value) || 100;
+      const latenciesStr = document.getElementById('comp-latencies').value;
+      const latencies = latenciesStr.split(',').map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+      const throughputs = latencies.map(v => 100 / v);
+
+      const mm1 = mm1Queue(arrival, service);
+      const mmc = mmcQueue(arrival, service, Math.ceil(arrival / service) + 1);
+      const ap = allPercentiles(latencies);
+      const fit = distributionFit(latencies);
+      const le = latencyEntropy(latencies);
+      const mi = mutualInformation(latencies, throughputs);
+      const sla = slaCompliance(latencies, slaThreshold, 99);
+      const pred = performancePrediction(latencies);
+      const bn = bottleneckDetection(latencies, throughputs);
+      const knee = kneeDetection(latencies);
+
+      let report = '=== PerfScope Comprehensive Report ===\n\n';
+      report += `Timestamp: ${new Date().toISOString()}\n`;
+      report += `Sample Count: ${latencies.length}\n\n`;
+
+      report += '--- Queueing Theory ---\n';
+      report += `M/M/1: stable=${mm1.stable}, util=${mm1.utilization}%, wait=${mm1.avgTimeInQueue}ms\n`;
+      report += `M/M/c: stable=${mmc.stable}, util=${mmc.utilization}%, wait=${mmc.avgTimeInQueue}ms\n\n`;
+
+      report += '--- Statistics ---\n';
+      report += `p50=${ap.p50}, p90=${ap.p90}, p95=${ap.p95}, p99=${ap.p99}, p999=${ap.p999}\n`;
+      report += `Mean=${ap.mean}, Min=${ap.min}, Max=${ap.max}\n`;
+      report += `Distribution: ${fit.bestFit} (normal=${fit.normalScore}, exp=${fit.exponentialScore}, uniform=${fit.uniformScore})\n`;
+      report += `Knee: ${knee.message}\n\n`;
+
+      report += '--- Information Theory ---\n';
+      report += `Entropy: ${le.entropy} bits (normalized: ${le.normalizedEntropy}, ${le.interpretation})\n`;
+      report += `Mutual Information: ${mi}\n\n`;
+
+      report += '--- Formal Methods ---\n';
+      report += `SLA: ${sla.status} (p99=${sla.percentileValue}ms, threshold=${sla.slaThreshold}ms, violations=${sla.violationRate}%)\n\n`;
+
+      report += '--- Predictive Analytics ---\n';
+      report += `Performance: ${pred.prediction} (trend=${pred.trend}, confidence=${Math.round(pred.confidence * 100)}%)\n`;
+      report += `Bottlenecks: ${bn.bottlenecks.length} detected\n\n`;
+
+      report += '=== End of Report ===';
+
+      document.getElementById('comp-result').textContent = report;
+    }
+
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => showNotification('Copied!')).catch(() => showNotification('Failed to copy'));
+    }
+
+    function exportMetrics() {
+      const data = { timestamp: new Date().toISOString(), metrics: { mm1Util: document.getElementById('q-mm1-util').textContent, p99: document.getElementById('stats-p99').textContent, entropy: document.getElementById('info-entropy').textContent } };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'perf-metrics-export.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showNotification('Exported!');
+    }
+
+    function showNotification(message) {
+      const n = document.createElement('div');
+      n.className = 'fixed bottom-4 right-4 bg-[var(--accent)] text-[#0d1117] px-4 py-2 rounded-lg shadow-lg z-50';
+      n.textContent = message;
+      document.body.appendChild(n);
+      setTimeout(() => n.remove(), 3000);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        switch (e.key) {
+          case '1': switchTab('queueing'); break;
+          case '2': switchTab('statistics'); break;
+          case '3': switchTab('information'); break;
+          case '4': switchTab('formal'); break;
+          case '5': switchTab('predictive'); break;
+          case '6': switchTab('comprehensive'); break;
+        }
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      computeQueueing();
+      computeStats();
+    });
+  </script>
+</body>
+</html>

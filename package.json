@@ -1,0 +1,23 @@
+{
+  "name": "perf-scope",
+  "version": "1.0.0",
+  "description": "Performance analysis workbench: queueing theory, statistical analysis, information theory, formal methods, predictive analytics",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node tests/run.js",
+    "start": "node src/cli.js serve --port 3000",
+    "ui": "npx serve ui -l 3000"
+  },
+  "keywords": [
+    "performance",
+    "queueing-theory",
+    "statistics",
+    "information-theory",
+    "formal-methods",
+    "predictive-analytics",
+    "offline",
+    "zero-dependencies"
+  ],
+  "author": "nikhilgiri047",
+  "license": "MIT"
+}
