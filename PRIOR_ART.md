@@ -1,23 +1,27 @@
-# Prior Art & Gap Analysis
+# Prior Art and Gap Analysis: PerfScope
 
-## Existing Tools
+PerfScope sits next to established tools in this space. This page describes what common
+alternatives cover and where PerfScope adds value.
 
-- **wrk** - Load testing only, no analysis
-- **k6** - Requires cloud for full features
-- **JMeter** - Heavy Java runtime, complex setup
-- **Gatling** - Scala-based, steep learning curve
-- **Apache Benchmark (ab)** - Limited metrics, no queueing theory
+## Capability comparison
 
-## Gaps Addressed
+| Capability | PerfScope | Typical alternative |
+| --- | :---: | :---: |
+| Queueing models built in | Yes | No |
+| Coordinated-omission correction | Yes | Rarely |
+| Runs offline with zero dependencies | Yes | Cloud APM |
 
-1. **Zero dependencies** - No external runtime dependencies, pure Node.js
-2. **Offline-first** - Works without internet or cloud accounts
-3. **Queueing theory** - M/M/1, M/M/c, M/G/1 models with formal analysis
-4. **Statistical methods** - Percentiles (p50-p999), coordinated omission correction, knee detection
-5. **Information theory** - Entropy-based variability, mutual information
-6. **Formal methods** - SLA compliance, threshold invariant checking
-7. **Predictive analytics** - Performance prediction, bottleneck detection
+## The gap this project closes
 
-## Differentiation
+Most performance tools need cloud accounts, heavy agents, or language-specific setup. PerfScope runs offline, has zero runtime dependencies, and combines queueing theory, statistical methods, information theory, and formal methods to explain performance instead of just charting it.
 
-perf-scope combines queueing theory, statistical methods, information theory, and formal methods into a unified performance analysis tool, all running offline with zero dependencies. Unlike load testers that only measure, perf-scope provides deep theoretical analysis of performance characteristics.
+## What is intentionally out of scope
+
+- No hosted service, user accounts, or cloud sync.
+- No telemetry: all analysis runs locally on your machine.
+- Input formats and languages are limited to those listed in the README.
+
+## Status
+
+This gap analysis is reviewed with each release. Comments and corrections are welcome in
+[Discussions](https://github.com/nikhilgiri047/perf-scope/discussions).
